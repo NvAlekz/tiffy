@@ -20,13 +20,6 @@
           }
         }
       }
-    },
-    "system": {
-      "update": {
-        ".read": true,
-        ".write": true,
-        ".validate": "newData.hasChildren(['version','changelog','downloadUrl','updatedAt']) && newData.child('version').isString() && newData.child('changelog').isString() && newData.child('downloadUrl').isString() && newData.child('updatedAt').isNumber()"
-      }
     }
   }
 }

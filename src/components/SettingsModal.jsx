@@ -1,8 +1,6 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
-import { Eye, EyeOff, Key, Loader2, RotateCcw, Save, Shield, X } from 'lucide-react';
+import { useEffect, useMemo, useRef, useState } from 'react';
+import { Eye, EyeOff, Loader2, RefreshCw, RotateCcw, X } from 'lucide-react';
 import { cn } from '../lib/utils';
-import { db } from '../lib/firebase';
-import { ref, set, serverTimestamp } from 'firebase/database';
 
 const DEFAULT_SHORTCUTS = {
   toggleWindow: 'CommandOrControl+1',
@@ -45,17 +43,11 @@ export default function SettingsModal({
   resetShortcuts,
   defaults,
   version,
+  onCheckUpdates,
+  checkingUpdates = false,
 }) {
   const [showGeminiKey, setShowGeminiKey] = useState(false);
-  const [showAdminPin, setShowAdminPin] = useState(false);
-  const [adminPin, setAdminPin] = useState('');
-  const [adminUnlocked, setAdminUnlocked] = useState(false);
-  const [adminInputs, setAdminInputs] = useState({
-    version: '',
-    changelog: '',
-    downloadUrl: '',
-  });
-  const [publishing, setPublishing] = useState(false);
+  const [updateCheckMessage, setUpdateCheckMessage] = useState('');
   const [recordingShortcut, setRecordingShortcut] = useState(null);
   const modalRef = useRef(null);
   const recordingListenerRef = useRef(null);
@@ -100,8 +92,7 @@ export default function SettingsModal({
   useEffect(() => {
     if (!open) {
       stopShortcutRecording();
-      setAdminUnlocked(false);
-      setAdminPin('');
+      setUpdateCheckMessage('');
       return;
     }
 
@@ -167,31 +158,15 @@ export default function SettingsModal({
     window.addEventListener('keydown', handler, true);
   }
 
-  function handleAdminUnlock() {
-    if (adminPin === settings.adminPin) {
-      setAdminUnlocked(true);
-    }
-  }
-
-  async function handlePublish() {
-    if (!adminUnlocked || !db) return;
-    setPublishing(true);
-    try {
-      const updateRef = ref(db, 'system/update');
-      await set(updateRef, {
-        version: adminInputs.version,
-        changelog: adminInputs.changelog,
-        downloadUrl: adminInputs.downloadUrl,
-        updatedAt: serverTimestamp(),
-      });
-      // Clear form on success
-      setAdminInputs({ version: '', changelog: '', downloadUrl: '' });
-      setAdminUnlocked(false);
-    } catch (err) {
-      console.error('[tiffy] Error publicando actualización:', err);
-      alert('Error al publicar: ' + (err?.message || 'Error desconocido'));
-    } finally {
-      setPublishing(false);
+  async function handleCheckUpdates() {
+    if (!onCheckUpdates || checkingUpdates) return;
+    setUpdateCheckMessage('');
+    const found = await onCheckUpdates();
+    if (found?.version) {
+      setUpdateCheckMessage(`Nueva versión v${found.version} disponible.`);
+      onClose();
+    } else {
+      setUpdateCheckMessage('No se encontraron actualizaciones disponibles.');
     }
   }
 
@@ -265,26 +240,6 @@ export default function SettingsModal({
             </p>
           </div>
 
-          <div className="space-y-3">
-            <label className="block text-[11px] font-medium text-[var(--tiffy-text)]">PIN de administrador</label>
-            <div className="relative">
-              <input
-                type={showAdminPin ? 'text' : 'password'}
-                value={settings.adminPin}
-                onChange={(e) => updateSetting('adminPin', e.target.value)}
-                placeholder="PIN para publicar actualizaciones"
-                className="w-full h-9 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 pr-10 text-[12px] text-[var(--tiffy-text)] outline-none transition placeholder:text-[var(--tiffy-textMuted)] focus:border-[var(--tiffy-accent)]/45"
-              />
-              <button
-                type="button"
-                onClick={() => setShowAdminPin((v) => !v)}
-                className="no-drag absolute right-2 top-1/2 -translate-y-1/2 text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-text)]"
-              >
-                {showAdminPin ? <EyeOff size={16} /> : <Eye size={16} />}
-              </button>
-            </div>
-          </div>
-
           <div className="pt-3 border-t border-[var(--tiffy-border)]">
             <h3 className="text-[11px] font-medium text-[var(--tiffy-textSoft)]">Atajos globales</h3>
             <p className="text-[9.5px] text-[var(--tiffy-textMuted)]">Haz clic en un atajo y presiona la nueva combinación.</p>
@@ -321,91 +276,26 @@ export default function SettingsModal({
             </div>
           </div>
 
-          {!adminUnlocked && (
-            <div className="pt-3 border-t border-[var(--tiffy-border)]">
-              <div className="flex items-center gap-2 text-[11px] font-medium text-[var(--tiffy-textMuted)]">
-                <Shield size={12} className="text-amber-400" />
-                Publicar nueva versión (Admin)
-              </div>
-              <div className="mt-2 relative">
-                <input
-                  type={showAdminPin ? 'text' : 'password'}
-                  value={adminPin}
-                  onChange={(e) => setAdminPin(e.target.value)}
-                  placeholder="Introduce PIN de administrador"
-                  onKeyDown={(e) => e.key === 'Enter' && handleAdminUnlock()}
-                  className="w-full h-9 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 pr-10 text-[12px] text-[var(--tiffy-text)] outline-none transition placeholder:text-[var(--tiffy-textMuted)] focus:border-[var(--tiffy-accent)]/45"
-                />
+          <div className="pt-3 border-t border-[var(--tiffy-border)] space-y-2">
+            <div className="flex items-center justify-between gap-2">
+              <p className="text-[9.5px] text-[var(--tiffy-textMuted)]">
+                Versión actual: <code className="text-[var(--tiffy-text)]">{version}</code>
+              </p>
+              {onCheckUpdates && (
                 <button
                   type="button"
-                  onClick={() => setShowAdminPin((v) => !v)}
-                  className="no-drag absolute right-2 top-1/2 -translate-y-1/2 text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-text)]"
+                  onClick={handleCheckUpdates}
+                  disabled={checkingUpdates}
+                  className="no-drag flex h-7 items-center gap-1.5 rounded-lg border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-2.5 text-[10.5px] font-medium text-[var(--tiffy-textSoft)] transition-colors duration-150 hover:border-[var(--tiffy-accent)]/45 hover:text-[var(--tiffy-text)] disabled:pointer-events-none disabled:opacity-50"
                 >
-                  {showAdminPin ? <EyeOff size={16} /> : <Eye size={16} />}
+                  {checkingUpdates ? <Loader2 size={12} className="animate-spin" /> : <RefreshCw size={12} />}
+                  {checkingUpdates ? 'Buscando...' : 'Buscar actualizaciones'}
                 </button>
-              </div>
-              <button
-                type="button"
-                onClick={handleAdminUnlock}
-                disabled={!adminPin}
-                className="mt-2 h-8 w-full rounded-lg bg-[var(--tiffy-surface)] px-3 text-[11.5px] font-medium text-[var(--tiffy-textSoft)] transition-colors duration-150 hover:text-[var(--tiffy-text)] disabled:opacity-50"
-              >
-                Desbloquear
-              </button>
+              )}
             </div>
-          )}
-
-          {adminUnlocked && (
-            <div className="pt-3 border-t border-[var(--tiffy-border)] space-y-3">
-              <div className="flex items-center justify-between">
-                <h3 className="text-[11px] font-semibold text-[var(--tiffy-text)]">Panel de publicación</h3>
-                <button
-                  type="button"
-                  onClick={() => setAdminUnlocked(false)}
-                  className="text-[9.5px] text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-accent)]"
-                >
-                  Bloquear
-                </button>
-              </div>
-              <div className="space-y-3">
-                <input
-                  type="text"
-                  value={adminInputs.version}
-                  onChange={(e) => setAdminInputs({ ...adminInputs, version: e.target.value })}
-                  placeholder="Versión (ej: 1.1.0)"
-                  className="w-full h-9 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 text-[12px] text-[var(--tiffy-text)] outline-none transition placeholder:text-[var(--tiffy-textMuted)] focus:border-[var(--tiffy-accent)]/45"
-                />
-                <textarea
-                  value={adminInputs.changelog}
-                  onChange={(e) => setAdminInputs({ ...adminInputs, changelog: e.target.value })}
-                  placeholder="Notas de la versión"
-                  rows={3}
-                  className="w-full rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 py-2 text-[12px] text-[var(--tiffy-text)] outline-none transition placeholder:text-[var(--tiffy-textMuted)] focus:border-[var(--tiffy-accent)]/45 resize-none"
-                />
-                <input
-                  type="url"
-                  value={adminInputs.downloadUrl}
-                  onChange={(e) => setAdminInputs({ ...adminInputs, downloadUrl: e.target.value })}
-                  placeholder="URL de descarga del .exe"
-                  className="w-full h-9 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 text-[12px] text-[var(--tiffy-text)] outline-none transition placeholder:text-[var(--tiffy-textMuted)] focus:border-[var(--tiffy-accent)]/45"
-                />
-              </div>
-              <button
-                type="button"
-                onClick={handlePublish}
-                disabled={publishing || !adminInputs.version || !adminInputs.downloadUrl}
-                className="flex h-9 w-full items-center justify-center gap-2 rounded-lg bg-[var(--tiffy-accent)] px-3 text-[11.5px] font-medium text-[var(--tiffy-accentText)] transition-colors duration-150 hover:bg-[var(--tiffy-accentHover)] disabled:pointer-events-none disabled:opacity-50"
-              >
-                {publishing ? <Loader2 size={14} className="animate-spin" /> : <Save size={14} />}
-                {publishing ? 'Publicando...' : 'Notificar a todos'}
-              </button>
-            </div>
-          )}
-
-          <div className="pt-3 border-t border-[var(--tiffy-border)]">
-            <p className="text-[9.5px] text-[var(--tiffy-textMuted)]">
-              Versión actual: <code className="text-[var(--tiffy-text)]">{version}</code>
-            </p>
+            {updateCheckMessage && (
+              <p className="text-[9.5px] text-[var(--tiffy-textMuted)]">{updateCheckMessage}</p>
+            )}
           </div>
         </div>
       </div>

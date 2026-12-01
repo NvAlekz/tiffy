@@ -9,7 +9,7 @@ const initialState = {
   contentProtected: false,
   ready: false,
   available: Boolean(bridge),
-  version: '1.0.0',
+  version: '1.0.2',
 };
 
 export function useDesktopBridge() {
@@ -108,11 +108,11 @@ export function useDesktopBridge() {
       }
     },
     getVersion: async () => {
-      if (!bridge) return '1.0.0';
+      if (!bridge) return '1.0.2';
       try {
         return await bridge.getVersion();
       } catch {
-        return '1.0.0';
+        return '1.0.2';
       }
     },
     updateShortcuts: async (shortcuts) => {

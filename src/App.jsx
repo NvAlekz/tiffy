@@ -37,16 +37,17 @@ function dataUrlToFile(dataUrl, filename = 'capture.jpg') {
 
 function AppContent() {
   const desktop = useDesktopBridge();
-  const { settings, updateSetting, updateGeminiKey, dismissedUpdate } = useSettings();
+  const { settings, updateSetting, updateGeminiKey } = useSettings();
   const { shortcuts, updateShortcut, resetShortcuts, defaults } = useShortcuts(desktop);
   const [session, setSession] = useState(loadSession);
   const [activeTab, setActiveTab] = useState('friend');
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [debugOpen, setDebugOpen] = useState(false);
-  const [version, setVersion] = useState('1.0.0');
+  const [version, setVersion] = useState('1.0.2');
   const [remoteToast, setRemoteToast] = useState(null);
   const [clearing, setClearing] = useState(false);
   const [updateError, setUpdateError] = useState(null);
+  const [installingUpdate, setInstallingUpdate] = useState(false);
   const processedCmdsRef = useRef(new Set());
 
   const showRemoteToast = useCallback((message, tone = 'info') => {
@@ -75,14 +76,24 @@ function AppContent() {
     });
   }, [desktop]);
 
-  const { updateInfo, showUpdateModal, dismiss, accept } = useUpdateChecker(db, version, dismissedUpdate);
+  const {
+    updateAvailable,
+    version: updateVersion,
+    notes: updateNotes,
+    downloadUrl: updateDownloadUrl,
+    checkNow,
+    checking: checkingUpdate,
+    dismissed: updateDismissed,
+    dismiss: dismissUpdate,
+  } = useUpdateChecker(desktop);
+
+  const showUpdateModal = Boolean(updateAvailable && updateDownloadUrl && !updateDismissed);
 
   useEffect(() => {
-    if (showUpdateModal && desktop) {
-      desktop.showInactive?.();
-      desktop.setAlwaysOnTop?.(true, 'screen-saver');
+    if (showUpdateModal) {
+      setUpdateError(null);
     }
-  }, [showUpdateModal, desktop]);
+  }, [showUpdateModal, updateVersion]);
 
   useEffect(() => {
     if (!desktop) return undefined;
@@ -242,13 +253,18 @@ function AppContent() {
   }
 
   async function handleInstallUpdate() {
-    accept();
+    if (!desktop?.installUpdate || !updateDownloadUrl || installingUpdate) return;
+    setInstallingUpdate(true);
     setUpdateError(null);
-    if (desktop?.installUpdate && updateInfo?.downloadUrl) {
-      const result = await desktop.installUpdate(updateInfo.downloadUrl);
+    try {
+      const result = await desktop.installUpdate(updateDownloadUrl);
       if (result?.success === false) {
         setUpdateError(result.error || 'Error desconocido al instalar la actualización');
       }
+    } catch (err) {
+      setUpdateError(err?.message || 'Error desconocido al instalar la actualización');
+    } finally {
+      setInstallingUpdate(false);
     }
   }
 
@@ -312,6 +328,8 @@ function AppContent() {
         resetShortcuts={resetShortcuts}
         defaults={defaults}
         version={version}
+        onCheckUpdates={checkNow}
+        checkingUpdates={checkingUpdate}
       />
 
       <DebugConsole
@@ -341,19 +359,32 @@ function AppContent() {
         </div>
       )}
 
-      {showUpdateModal && updateInfo && (
+      {showUpdateModal && (
         <div className="fixed bottom-3 left-3 right-3 z-[95]">
           <div className="tiffy-enter rounded-[14px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] p-3.5 shadow-xl shadow-black/40">
             <div className="flex items-start justify-between gap-2">
-              <div>
+              <div className="min-w-0 flex-1">
                 <p className="text-[12.5px] font-medium text-[var(--tiffy-text)]">
                   Nueva actualización disponible
                 </p>
-                <p className="mt-1 text-[11px] text-[var(--tiffy-accent)]">v{updateInfo.version}</p>
-                {updateInfo.changelog && (
-                  <p className="mt-2 text-[11px] leading-relaxed text-[var(--tiffy-textMuted)]">
-                    {updateInfo.changelog}
+                <p className="mt-1 text-[11px] text-[var(--tiffy-accent)]">v{updateVersion}</p>
+                {updateNotes && (
+                  <p className="mt-2 max-h-28 overflow-y-auto whitespace-pre-wrap text-[11px] leading-relaxed text-[var(--tiffy-textMuted)]">
+                    {updateNotes}
                   </p>
+                )}
+                {installingUpdate && (
+                  <div className="mt-2.5 space-y-1">
+                    <div className="h-1.5 w-full overflow-hidden rounded-full bg-[var(--tiffy-border)]">
+                      <div
+                        className="h-full rounded-full bg-[var(--tiffy-accent)] transition-all duration-150"
+                        style={{ width: `${Math.min(100, Math.max(0, Number(desktop?.updateProgress) || 0))}%` }}
+                      />
+                    </div>
+                    <p className="text-[10px] text-[var(--tiffy-textMuted)]">
+                      Descargando actualización{typeof desktop?.updateProgress === 'number' ? ` (${desktop.updateProgress}%)` : '...'}
+                    </p>
+                  </div>
                 )}
                 {updateError && (
                   <p className="mt-2 text-[10px] leading-relaxed text-red-300">
@@ -363,8 +394,9 @@ function AppContent() {
               </div>
               <button
                 type="button"
-                onClick={dismiss}
-                className="shrink-0 grid size-6 place-items-center rounded-lg text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-text)] hover:bg-[var(--tiffy-border)]"
+                onClick={dismissUpdate}
+                disabled={installingUpdate}
+                className="shrink-0 grid size-6 place-items-center rounded-lg text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-text)] hover:bg-[var(--tiffy-border)] disabled:pointer-events-none disabled:opacity-40"
               >
                 <span className="text-[14px]">×</span>
               </button>
@@ -372,18 +404,19 @@ function AppContent() {
             <div className="mt-3 flex items-center justify-end gap-2">
               <button
                 type="button"
-                onClick={dismiss}
-                className="h-8 rounded-lg px-3 text-[11.5px] font-medium text-[var(--tiffy-textSoft)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)]"
+                onClick={dismissUpdate}
+                disabled={installingUpdate}
+                className="h-8 rounded-lg px-3 text-[11.5px] font-medium text-[var(--tiffy-textSoft)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] disabled:pointer-events-none disabled:opacity-40"
               >
                 Luego
               </button>
               <button
                 type="button"
                 onClick={handleInstallUpdate}
-                disabled={!!updateError}
+                disabled={installingUpdate || !updateDownloadUrl}
                 className="flex h-8 items-center justify-center gap-1.5 rounded-lg bg-[var(--tiffy-accent)] px-3 text-[11.5px] font-medium text-[var(--tiffy-accentText)] transition-colors duration-150 hover:bg-[var(--tiffy-accentHover)] disabled:pointer-events-none disabled:opacity-50"
               >
-                Actualizar ahora
+                {installingUpdate ? 'Descargando...' : 'Actualizar ahora'}
               </button>
             </div>
           </div>

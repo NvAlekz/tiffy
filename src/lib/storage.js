@@ -6,7 +6,6 @@ const DRAFT_KEY = 'tiffy:draft:v1';
 const USER_ID_KEY = 'tiffy:user-id:v1';
 const SETTINGS_KEY = 'tiffy:settings:v1';
 const SHORTCUTS_KEY = 'tiffy:shortcuts:v1';
-const DISMISSED_UPDATE_KEY = 'tiffy:dismissed-update:v1';
 
 export const DEFAULT_SHORTCUTS = {
   toggleWindow: 'CommandOrControl+1',
@@ -118,14 +117,4 @@ export function loadShortcuts() {
 
 export function saveShortcuts(shortcuts) {
   write(SHORTCUTS_KEY, JSON.stringify(shortcuts));
-}
-
-export function loadDismissedUpdate() {
-  const stored = parseJson(read(DISMISSED_UPDATE_KEY));
-  if (!stored || typeof stored !== 'object') return null;
-  return stored.version || null;
-}
-
-export function saveDismissedUpdate(version) {
-  write(DISMISSED_UPDATE_KEY, JSON.stringify({ version, timestamp: Date.now() }));
 }
