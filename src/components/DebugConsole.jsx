@@ -1,12 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Bug, X, Copy, Trash2, Monitor, RotateCcw, ChevronDown, ChevronUp, Terminal, WifiOff } from 'lucide-react';
+import { Bug, X, Copy, Trash2, Monitor, RotateCcw, ChevronDown, ChevronUp, Terminal, WifiOff, Signal } from 'lucide-react';
 import { cn } from '../lib/utils';
 import { debugLog } from '../utils/debugLog';
 import {
   db as firebaseDb,
   forceReconnect,
   getConnectionDebugState,
+  isForceLongPollingEnabled,
   isOfflineSimulationActive,
+  setForceLongPolling,
   setOfflineSimulation,
   subscribeToConnectionDebug,
 } from '../lib/firebase';
@@ -43,6 +45,7 @@ export default function DebugConsole({ open, onClose, desktop, shortcuts, theme 
   const [autoScroll, setAutoScroll] = useState(true);
   const [showState, setShowState] = useState(false);
   const [network, setNetwork] = useState(() => getConnectionDebugState());
+  const [httpMode, setHttpMode] = useState(() => isForceLongPollingEnabled());
   const logContainerRef = useRef(null);
   const unsubscribeRef = useRef(null);
 
@@ -78,6 +81,17 @@ export default function DebugConsole({ open, onClose, desktop, shortcuts, theme 
       return;
     }
     forceReconnect(firebaseDb);
+  }
+
+  function toggleHttpMode() {
+    const next = !isForceLongPollingEnabled();
+    setHttpMode(next);
+    debugLog.warn(
+      next
+        ? 'Modo HTTP (datos móviles) activado: recargando con long-polling'
+        : 'Modo HTTP (datos móviles) desactivado: recargando con WebSocket',
+    );
+    setForceLongPolling(next);
   }
 
   const getStateSnapshot = useCallback(() => {
@@ -305,6 +319,21 @@ export default function DebugConsole({ open, onClose, desktop, shortcuts, theme 
             >
               <RotateCcw size={13} />
               Forzar reconexión
+            </button>
+            <button
+              type="button"
+              onClick={toggleHttpMode}
+              aria-pressed={httpMode}
+              title="Usa HTTP Long-Polling en vez de WebSocket (redes móviles que bloquean wss://)"
+              className={cn(
+                'flex h-7 items-center gap-1.5 rounded-md px-2.5 text-[11px] font-medium transition-colors duration-150',
+                httpMode
+                  ? 'bg-[var(--tiffy-accent)]/15 text-[var(--tiffy-accent)]'
+                  : 'text-[var(--tiffy-textSoft)] hover:bg-[var(--tiffy-border)] hover:text-[var(--tiffy-text)]',
+              )}
+            >
+              <Signal size={13} />
+              Modo HTTP (Datos móviles)
             </button>
           </div>
         </div>

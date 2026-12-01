@@ -1,5 +1,5 @@
 import { getApps, initializeApp } from 'firebase/app';
-import { getDatabase, goOffline, goOnline, onValue, ref } from 'firebase/database';
+import { forceLongPolling, getDatabase, goOffline, goOnline, onValue, ref } from 'firebase/database';
 import debugLog from '../utils/debugLog';
 
 const ENV_NAMES = {
@@ -53,6 +53,8 @@ const RECONNECT_KICK_MS = 400;
 const WATCHDOG_DELAYS_MS = [5000, 8000, 11000, 15000];
 const HTTPS_PROBE_DELAY_MS = 4000;
 const HTTPS_PROBE_TIMEOUT_MS = 4000;
+const LONG_POLLING_FALLBACK_MS = 8000;
+const FORCE_LP_STORAGE_KEY = 'tiffy_force_lp';
 
 const watchdog = {
   connected: null,
@@ -63,6 +65,7 @@ const watchdog = {
   watchTimer: null,
   kickTimer: null,
   probeTimer: null,
+  lpTimer: null,
 };
 
 const watchdogListeners = new Set();
@@ -100,6 +103,48 @@ export function subscribeToConnectionDebug(listener) {
   };
 }
 
+/*
+ * Long-polling fallback
+ * ---------------------
+ * Some mobile hotspots (and NATs that reset long-lived sockets) allow plain
+ * HTTPS but silently kill the `wss://` upgrade. Firebase keeps retrying the
+ * WebSocket forever, so `.info/connected` never turns true.
+ *
+ * When that happens for more than 8s while an HTTPS ping still succeeds, we
+ * remember the choice in localStorage and reload once: on boot Firebase is
+ * started with `forceLongPolling()`, which rides the HTTPS connection that is
+ * already known to work.
+ */
+
+export function isForceLongPollingEnabled() {
+  if (typeof window === 'undefined') return false;
+  try {
+    return window.localStorage.getItem(FORCE_LP_STORAGE_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+export function setForceLongPolling(enabled) {
+  if (typeof window === 'undefined') return false;
+
+  const next = Boolean(enabled);
+  try {
+    if (next) window.localStorage.setItem(FORCE_LP_STORAGE_KEY, '1');
+    else window.localStorage.removeItem(FORCE_LP_STORAGE_KEY);
+  } catch (error) {
+    debugLog.error('No se pudo guardar el modo HTTP Long-Polling', error);
+    return false;
+  }
+
+  debugLog.firebase(
+    next ? 'HTTP Long-Polling activado: recargando la app' : 'HTTP Long-Polling desactivado: recargando la app',
+    { value: next },
+  );
+  window.location.reload();
+  return next;
+}
+
 function clearTimer(key) {
   if (watchdog[key]) {
     clearTimeout(watchdog[key]);
@@ -111,6 +156,7 @@ function clearAllTimers() {
   clearTimer('watchTimer');
   clearTimer('kickTimer');
   clearTimer('probeTimer');
+  clearTimer('lpTimer');
 }
 
 function recycleSocket(database, reason) {
@@ -217,6 +263,41 @@ function scheduleHttpsProbe(database) {
   }, HTTPS_PROBE_DELAY_MS);
 }
 
+async function maybeSwitchToLongPolling(database) {
+  if (!database || watchdog.simulated || watchdog.connected === true) return;
+  if (isForceLongPollingEnabled()) return;
+
+  await probeHttps();
+
+  if (!database || watchdog.simulated || watchdog.connected === true) return;
+  if (!watchdog.lastProbe?.ok) return;
+
+  try {
+    window.localStorage.setItem(FORCE_LP_STORAGE_KEY, '1');
+  } catch (error) {
+    debugLog.error('No se pudo activar el HTTP Long-Polling en localStorage', error);
+    return;
+  }
+
+  debugLog.warn('WebSocket bloqueado por red móvil: cambiando a HTTP Long-Polling', {
+    probe: watchdog.lastProbe,
+    afterMs: LONG_POLLING_FALLBACK_MS,
+  });
+  window.location.reload();
+}
+
+function scheduleLongPollingFallback(database) {
+  if (!database || watchdog.simulated || watchdog.lpTimer) return;
+  if (!firebaseConfig.databaseURL) return;
+  if (isForceLongPollingEnabled()) return;
+
+  watchdog.lpTimer = setTimeout(() => {
+    watchdog.lpTimer = null;
+    if (watchdog.connected === true || watchdog.simulated) return;
+    void maybeSwitchToLongPolling(database);
+  }, LONG_POLLING_FALLBACK_MS);
+}
+
 function recycleNow(database, reason) {
   if (!database) return;
   clearTimer('watchTimer');
@@ -239,6 +320,7 @@ function startConnectionMonitor(database) {
         watchdog.attempts = 0;
         clearTimer('watchTimer');
         clearTimer('probeTimer');
+        clearTimer('lpTimer');
         if (previous === false) {
           debugLog.firebase(
             recoveredAfter > 0
@@ -253,6 +335,7 @@ function startConnectionMonitor(database) {
         } else {
           scheduleHttpsProbe(database);
           scheduleWatchdog(database);
+          scheduleLongPollingFallback(database);
         }
       }
 
@@ -305,6 +388,7 @@ export function setOfflineSimulation(database, enabled) {
     debugLog.firebase('Simulación desactivada: goOnline enviado, verificando recuperación automática');
     scheduleWatchdog(target);
     scheduleHttpsProbe(target);
+    scheduleLongPollingFallback(target);
   }
 
   notifyWatchdog();
@@ -348,6 +432,17 @@ function installNetworkListeners() {
 
 if (isFirebaseConfigured) {
   try {
+    // Must run before getDatabase: it decides which transport the
+    // persistent connection is allowed to use.
+    if (isForceLongPollingEnabled()) {
+      try {
+        forceLongPolling();
+        debugLog.firebase('Iniciando Firebase en modo HTTP Long-Polling');
+      } catch (error) {
+        debugLog.error('No se pudo iniciar Firebase en HTTP Long-Polling', error);
+      }
+    }
+
     const app = getApps()[0] ?? initializeApp(firebaseConfig);
     db = getDatabase(app);
 
