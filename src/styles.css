@@ -2,34 +2,54 @@
 
 @theme {
   --font-sans: "Segoe UI Variable Text", "Segoe UI", ui-sans-serif, system-ui, sans-serif;
-  --color-ink-950: #060a0f;
-  --color-ink-900: #0a1017;
-  --color-ink-850: #0d141d;
-  --color-ink-800: #111a24;
-  --color-ink-700: #1a2633;
-  --color-mint-200: #b9ffe8;
-  --color-mint-300: #7bf3d2;
-  --color-mint-400: #35dfb2;
-  --color-mint-500: #14c496;
+  --font-mono: "Cascadia Mono", "SF Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 }
 
 @layer base {
+  :root {
+    color-scheme: dark;
+
+    /* Graphite ramp (Obsidian). ThemeProvider overrides every --tiffy-* below. */
+    --tiffy-bg: #0c0d10;
+    --tiffy-bgSecondary: #111318;
+    --tiffy-bgTertiary: #171a20;
+    --tiffy-border: #1e222a;
+    --tiffy-line: rgba(255, 255, 255, 0.08);
+    --tiffy-surface: rgba(255, 255, 255, 0.05);
+    --tiffy-surfaceHover: rgba(255, 255, 255, 0.08);
+    --tiffy-accent: #52d6ac;
+    --tiffy-accentHover: #3ec199;
+    --tiffy-accentText: #05130f;
+    --tiffy-text: #e7eaee;
+    --tiffy-textSoft: #b6bec8;
+    --tiffy-textMuted: #7d858f;
+    --tiffy-glass: #0c0d10;
+    --tiffy-glassBorder: rgba(255, 255, 255, 0.08);
+
+    /* Motion tokens (transitions.dev scale). */
+    --duration-quick: 150ms;
+    --duration-fast: 250ms;
+    --duration-medium: 350ms;
+    --duration-slow: 400ms;
+    --duration-stagger: 40ms;
+    --ease-out: cubic-bezier(0.22, 1, 0.36, 1);
+    --distance-base: 8px;
+  }
+
   html,
   body,
   #root {
     height: 100%;
-  }
-
-  html,
-  body {
+    width: 100%;
     margin: 0;
-    overflow: hidden;
+    padding: 0;
     background: transparent;
+    overflow: hidden;
   }
 
   body {
     font-family: var(--font-sans);
-    color: #e6edf3;
+    color: var(--tiffy-text);
     -webkit-font-smoothing: antialiased;
     text-rendering: optimizeLegibility;
   }
@@ -43,8 +63,26 @@
   }
 
   ::selection {
-    background: rgba(53, 223, 178, 0.28);
-    color: #ffffff;
+    background: color-mix(in srgb, var(--tiffy-accent) 28%, transparent);
+    color: var(--tiffy-text);
+  }
+
+  ::-webkit-scrollbar {
+    width: 6px;
+    height: 6px;
+  }
+
+  ::-webkit-scrollbar-track {
+    background: transparent;
+  }
+
+  ::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: color-mix(in srgb, var(--tiffy-textMuted) 32%, transparent);
+  }
+
+  ::-webkit-scrollbar-thumb:hover {
+    background: color-mix(in srgb, var(--tiffy-textMuted) 55%, transparent);
   }
 }
 
@@ -59,60 +97,14 @@
 
 .tiffy-scroll {
   scrollbar-width: thin;
-  scrollbar-color: rgba(148, 163, 184, 0.24) transparent;
+  scrollbar-color: color-mix(in srgb, var(--tiffy-textMuted) 32%, transparent) transparent;
 }
 
-.tiffy-scroll::-webkit-scrollbar {
-  width: 5px;
-  height: 5px;
-}
-
-.tiffy-scroll::-webkit-scrollbar-track {
-  background: transparent;
-}
-
-.tiffy-scroll::-webkit-scrollbar-thumb {
-  border-radius: 999px;
-  background: rgba(148, 163, 184, 0.22);
-}
-
-.tiffy-scroll::-webkit-scrollbar-thumb:hover {
-  background: rgba(148, 163, 184, 0.38);
-}
-
-@keyframes tiffy-rise {
+/* One entrance: 150ms, 4px. */
+@keyframes tiffy-enter {
   from {
     opacity: 0;
-    transform: translateY(5px) scale(0.988);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0) scale(1);
-  }
-}
-
-.animate-rise {
-  animation: tiffy-rise 0.17s ease-out both;
-}
-
-@keyframes tiffy-ghost-glow {
-  0%,
-  100% {
-    box-shadow: 0 0 0 1px rgba(53, 223, 178, 0.28), 0 0 20px rgba(53, 223, 178, 0.1);
-  }
-  50% {
-    box-shadow: 0 0 0 1px rgba(53, 223, 178, 0.55), 0 0 28px rgba(53, 223, 178, 0.2);
-  }
-}
-
-.ghost-pulse {
-  animation: tiffy-ghost-glow 2.4s ease-in-out infinite;
-}
-
-@keyframes tiffy-toast-in {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
+    transform: translateY(4px);
   }
   to {
     opacity: 1;
@@ -120,14 +112,98 @@
   }
 }
 
-.animate-toast {
-  animation: tiffy-toast-in 0.18s ease-out both;
+.tiffy-enter {
+  animation: tiffy-enter var(--duration-quick) var(--ease-out) both;
+}
+
+/* A new message settles 2px, no overshoot. */
+@keyframes tiffy-settle {
+  from {
+    opacity: 0;
+    transform: translateY(2px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+.tiffy-settle {
+  animation: tiffy-settle var(--duration-quick) var(--ease-out) both;
+}
+
+/* Keycap for shortcuts. */
+.tiffy-key {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
+  border: 1px solid var(--tiffy-line);
+  border-radius: 4px;
+  font-family: var(--font-mono);
+  font-size: 9.5px;
+  line-height: 1;
+  color: var(--tiffy-textMuted);
+}
+
+/* Loading state: dotted wireframe drawn once, then swept by a thin scan line. */
+.tiffy-wire {
+  background-image: repeating-linear-gradient(90deg, var(--tiffy-line) 0 8px, transparent 8px 14px);
+  background-repeat: no-repeat;
+  background-position: 0 center;
+  background-size: 100% 2px;
+}
+
+.tiffy-scan {
+  position: relative;
+  overflow: hidden;
+}
+
+.tiffy-scan::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    color-mix(in srgb, var(--tiffy-accent) 18%, transparent),
+    transparent
+  );
+  transform: translateX(-100%);
+  animation: tiffy-sweep 700ms var(--ease-out) 1 both;
+}
+
+@keyframes tiffy-sweep {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(100%);
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .animate-rise,
-  .animate-toast,
-  .ghost-pulse {
+  .tiffy-enter,
+  .tiffy-settle,
+  .tiffy-scan::after {
     animation: none;
   }
+}
+
+/* KaTeX */
+.katex {
+  color: inherit;
+  font-size: 1.02em;
+}
+
+.katex-display {
+  overflow-x: auto;
+  overflow-y: hidden;
+  margin: 0.4em 0;
+}
+
+.katex-display > .katex {
+  white-space: nowrap;
 }

@@ -1,82 +1,54 @@
-import { useEffect, useRef } from 'react';
-import { AlertTriangle } from 'lucide-react';
+import { Loader2, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-export default function ConfirmDialog({
-  open,
-  title,
-  description,
-  confirmLabel = 'Confirmar',
-  cancelLabel = 'Cancelar',
-  loading = false,
-  onConfirm,
-  onCancel,
-}) {
-  const cancelRef = useRef(null);
-
-  useEffect(() => {
-    if (!open) return undefined;
-
-    cancelRef.current?.focus();
-
-    function onKeyDown(event) {
-      if (event.key === 'Escape' && !loading) onCancel();
-    }
-
-    window.addEventListener('keydown', onKeyDown);
-    return () => window.removeEventListener('keydown', onKeyDown);
-  }, [open, loading, onCancel]);
-
+export default function ConfirmDialog({ open, title, description, confirmLabel, loading, onConfirm, onCancel }) {
   if (!open) return null;
 
   return (
-    <div
-      className="absolute inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      onMouseDown={(event) => {
-        if (event.target === event.currentTarget && !loading) onCancel();
-      }}
-      role="presentation"
-    >
+    <div className="fixed inset-0 z-[90] flex items-center justify-center bg-black/55 px-4" onClick={onCancel}>
       <div
-        role="alertdialog"
+        role="dialog"
         aria-modal="true"
-        aria-labelledby="tiffy-confirm-title"
-        aria-describedby="tiffy-confirm-description"
-        className="animate-rise w-full rounded-2xl border border-white/10 bg-ink-900 p-4 shadow-2xl shadow-black/50"
+        aria-label={title}
+        className="tiffy-enter w-full max-w-[320px] rounded-[14px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] p-4 shadow-xl shadow-black/40"
+        onClick={(event) => event.stopPropagation()}
       >
-        <div className="mb-2.5 flex items-center gap-2">
-          <div className="grid size-8 shrink-0 place-items-center rounded-xl bg-rose-500/15 text-rose-300">
-            <AlertTriangle size={16} />
+        <div className="flex items-start justify-between gap-3">
+          <div className="min-w-0">
+            <p className="text-[13px] font-medium text-[var(--tiffy-text)]">{title}</p>
+            <p className="mt-1 text-[11.5px] leading-relaxed text-[var(--tiffy-textMuted)]">{description}</p>
           </div>
-          <h2 id="tiffy-confirm-title" className="text-[13px] font-semibold text-white">
-            {title}
-          </h2>
+          <button
+            type="button"
+            onClick={onCancel}
+            aria-label="Cerrar"
+            className="grid size-6 shrink-0 place-items-center rounded-md text-[var(--tiffy-textMuted)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40"
+          >
+            <X size={14} strokeWidth={1.5} />
+          </button>
         </div>
 
-        <p id="tiffy-confirm-description" className="text-[11.5px] leading-relaxed text-slate-400">
-          {description}
-        </p>
-
-        <div className="mt-4 flex gap-2">
+        <div className="mt-4 flex items-center justify-end gap-2">
           <button
-            ref={cancelRef}
             type="button"
             onClick={onCancel}
             disabled={loading}
-            className="h-9 flex-1 rounded-lg border border-white/10 bg-white/[0.04] text-[11.5px] font-medium text-slate-300 transition hover:bg-white/[0.08] hover:text-white disabled:opacity-50"
+            className="h-8 rounded-lg px-3 text-[11.5px] font-medium text-[var(--tiffy-textSoft)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40 disabled:opacity-50"
           >
-            {cancelLabel}
+            Cancelar
           </button>
           <button
             type="button"
             onClick={onConfirm}
             disabled={loading}
             className={cn(
-              'h-9 flex-1 rounded-lg text-[11.5px] font-semibold transition',
-              'bg-rose-500 text-white shadow-lg shadow-rose-950/30 hover:bg-rose-400 disabled:opacity-60',
+              'flex h-8 items-center gap-1.5 rounded-lg px-3 text-[11.5px] font-medium transition-colors duration-150',
+              'bg-[var(--tiffy-accent)] text-[var(--tiffy-accentText)] hover:bg-[var(--tiffy-accentHover)]',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40 disabled:pointer-events-none disabled:opacity-50',
             )}
           >
-            {loading ? 'Borrando…' : confirmLabel}
+            {loading ? <Loader2 size={13} strokeWidth={1.5} className="animate-spin" /> : null}
+            {confirmLabel}
           </button>
         </div>
       </div>

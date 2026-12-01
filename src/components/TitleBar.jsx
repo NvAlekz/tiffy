@@ -1,77 +1,98 @@
 import { useEffect, useRef, useState } from 'react';
 import {
+  Bug,
+  Check,
   EyeOff,
   Ghost,
+  Image as ImageIcon,
   LogOut,
   MoreHorizontal,
   Power,
+  Settings,
   ShieldCheck,
   Trash2,
 } from 'lucide-react';
 import { cn } from '../lib/utils';
+import { useTheme } from './ThemeProvider';
 import Logo from './Logo';
 
 const STATUS = {
-  online: { dot: 'bg-mint-400 shadow-[0_0_7px_rgba(53,223,178,0.75)]', label: 'en línea' },
-  connecting: { dot: 'bg-amber-300 animate-pulse', label: 'conectando…' },
-  offline: { dot: 'bg-amber-400 animate-pulse', label: 'reconectando…' },
-  error: { dot: 'bg-rose-400', label: 'error de conexión' },
+  online: { label: 'En línea', tone: 'live' },
+  connecting: { label: 'Conectando', tone: 'idle' },
+  offline: { label: 'Sin conexión', tone: 'warn' },
+  error: { label: 'Error de conexión', tone: 'error' },
 };
 
-function IconButton({ label, active, disabled, onClick, children, className }) {
-  return (
-    <button
-      type="button"
-      title={label}
-      aria-label={label}
-      onClick={onClick}
-      disabled={disabled}
-      className={cn(
-        'no-drag grid size-7 place-items-center rounded-lg text-slate-400 transition',
-        'hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-30',
-        active && 'bg-mint-400/15 text-mint-300 ring-1 ring-inset ring-mint-400/30',
-        className,
-      )}
-    >
-      {children}
-    </button>
-  );
+const TONE_DOT = {
+  live: 'bg-[var(--tiffy-accent)]',
+  idle: 'bg-amber-400 animate-pulse',
+  warn: 'bg-amber-400 animate-pulse',
+  error: 'bg-rose-400',
+};
+
+function keyLabel(accelerator) {
+  return String(accelerator || '')
+    .replace(/CommandOrControl|CmdOrCtrl/gi, 'Ctrl')
+    .replace(/\+/g, ' ');
 }
 
-function MenuItem({ icon: Icon, label, hint, onClick, active, danger, disabled }) {
+function MenuRow({ icon: Icon, label, hint, onClick, disabled, danger, active }) {
   return (
     <button
       type="button"
-      onClick={onClick}
-      disabled={disabled}
       role="menuitem"
+      onClick={onClick}
+      disabled={disabled}
       className={cn(
-        'flex w-full items-center gap-2 rounded-lg px-2 py-1.5 text-left text-[11px] font-medium transition',
-        'text-slate-300 hover:bg-white/[0.07] hover:text-white disabled:pointer-events-none disabled:opacity-35',
-        active && 'text-mint-300',
-        danger && 'text-rose-300 hover:bg-rose-500/10 hover:text-rose-200',
+        'no-drag flex h-8 w-full items-center gap-2.5 rounded-lg px-2 text-left text-[12px] transition-colors duration-150',
+        'text-[var(--tiffy-textSoft)] hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)]',
+        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40',
+        'disabled:pointer-events-none disabled:opacity-40',
+        danger && 'text-rose-400 hover:bg-rose-500/10 hover:text-rose-300',
+        active && 'text-[var(--tiffy-accent)]',
       )}
     >
-      <Icon size={13} className="shrink-0" />
+      <Icon size={14} strokeWidth={1.5} className="shrink-0" />
       <span className="min-w-0 flex-1 truncate">{label}</span>
-      {hint ? <span className="shrink-0 text-[8.5px] font-normal tracking-wide text-slate-600">{hint}</span> : null}
+      {hint ? <kbd className="tiffy-key shrink-0">{hint}</kbd> : null}
     </button>
   );
 }
 
-export default function TitleBar({ room, status, desktop, hasMessages, clearing, onClear, onLeave }) {
+function MenuDivider() {
+  return <div className="my-1 h-px bg-[var(--tiffy-line)]" />;
+}
+
+export default function TitleBar({
+  room,
+  status,
+  desktop,
+  hasMessages,
+  clearing,
+  onClear,
+  onLeave,
+  activeTab,
+  onTabChange,
+  onOpenSettings,
+  onCaptureAskAI,
+  shortcuts,
+  onOpenDebug,
+}) {
   const [menuOpen, setMenuOpen] = useState(false);
   const menuRef = useRef(null);
+  const triggerRef = useRef(null);
 
   const meta = STATUS[status] ?? STATUS.connecting;
   const percent = Math.round((desktop?.opacity ?? 1) * 100);
   const bridgeReady = Boolean(desktop?.available);
+  const { theme, setTheme, themes } = useTheme();
 
   useEffect(() => {
     if (!menuOpen) return undefined;
 
     function onPointerDown(event) {
-      if (!menuRef.current?.contains(event.target)) setMenuOpen(false);
+      if (menuRef.current?.contains(event.target) || triggerRef.current?.contains(event.target)) return;
+      setMenuOpen(false);
     }
 
     function onKeyDown(event) {
@@ -93,103 +114,165 @@ export default function TitleBar({ room, status, desktop, hasMessages, clearing,
   }
 
   return (
-    <header className="window-drag relative z-30 flex h-12 shrink-0 items-center gap-2 border-b border-white/[0.06] px-2.5">
-      <Logo className="size-7" iconSize={15} />
+    <header className="window-drag relative z-30 flex h-11 shrink-0 items-center gap-2 border-b border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3">
+      <Logo className="size-6" iconSize={17} />
 
       <div className="min-w-0 flex-1 select-none">
-        <p className="truncate text-[12px] font-semibold leading-tight tracking-tight text-white">#{room}</p>
-        <div className="mt-0.5 flex items-center gap-1.5 text-[9px] leading-none text-slate-500">
-          <span className={cn('size-1.5 shrink-0 rounded-full', meta.dot)} />
+        <p className="truncate text-[12.5px] font-medium leading-tight text-[var(--tiffy-text)]" title={`Sala #${room}`}>
+          #{room}
+        </p>
+        <p className="mt-0.5 flex items-center gap-1.5 text-[10px] leading-none text-[var(--tiffy-textMuted)]">
+          <span className={cn('size-1.5 shrink-0 rounded-full', TONE_DOT[meta.tone])} />
           <span className="truncate">{meta.label}</span>
-        </div>
+        </p>
       </div>
 
-      <div className="no-drag flex items-center gap-0.5">
-        <IconButton
-          label={`Modo fantasma · Ctrl+Shift+J`}
-          active={desktop?.ghostMode}
-          disabled={!bridgeReady}
-          onClick={desktop?.toggleGhostMode}
-        >
-          <Ghost size={14} />
-        </IconButton>
+      <div
+        role="tablist"
+        aria-label="Vista"
+        className="no-drag flex shrink-0 items-center gap-0.5 rounded-lg border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] p-0.5"
+      >
+        {[
+          { id: 'friend', label: 'Sala' },
+          { id: 'ai', label: 'IA' },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            type="button"
+            role="tab"
+            aria-selected={activeTab === tab.id}
+            onClick={() => onTabChange(tab.id)}
+            className={cn(
+              'no-drag h-6 rounded-md px-2 text-[11px] font-medium transition-colors duration-150',
+              'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40',
+              activeTab === tab.id
+                ? 'bg-[var(--tiffy-surfaceHover)] text-[var(--tiffy-text)]'
+                : 'text-[var(--tiffy-textMuted)] hover:text-[var(--tiffy-text)]',
+            )}
+          >
+            {tab.label}
+          </button>
+        ))}
+      </div>
 
+      <button
+        type="button"
+        title={`Capturar pantalla para la IA · ${shortcuts?.captureAskAI || ''}`}
+        aria-label="Capturar pantalla para la IA"
+        onClick={onCaptureAskAI}
+        disabled={!bridgeReady}
+        className="no-drag grid size-7 shrink-0 place-items-center rounded-lg text-[var(--tiffy-textMuted)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40 disabled:pointer-events-none disabled:opacity-40"
+      >
+        <ImageIcon size={15} strokeWidth={1.5} />
+      </button>
+
+      <div className="relative shrink-0">
         <button
+          ref={triggerRef}
           type="button"
-          title="Cambiar opacidad · Ctrl+Shift+O"
-          aria-label={`Opacidad actual ${percent}%. Cambiar opacidad`}
-          disabled={!bridgeReady}
-          onClick={desktop?.cycleOpacity}
-          className="no-drag h-7 min-w-9 rounded-lg px-1 text-[8.5px] font-semibold tabular-nums text-slate-400 transition hover:bg-white/[0.08] hover:text-white disabled:pointer-events-none disabled:opacity-30"
+          title="Más opciones"
+          aria-label="Más opciones"
+          aria-haspopup="menu"
+          aria-expanded={menuOpen}
+          onClick={() => setMenuOpen((open) => !open)}
+          className={cn(
+            'no-drag grid size-7 place-items-center rounded-lg transition-colors duration-150',
+            'hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40',
+            menuOpen ? 'bg-[var(--tiffy-surface)] text-[var(--tiffy-text)]' : 'text-[var(--tiffy-textMuted)]',
+          )}
         >
-          {percent}%
+          <MoreHorizontal size={16} strokeWidth={1.5} />
         </button>
 
-        <IconButton
-          label="Limpiar sala"
-          disabled={!hasMessages || clearing}
-          onClick={onClear}
-        >
-          <Trash2 size={14} />
-        </IconButton>
-
-        <div className="relative" ref={menuRef}>
-          <IconButton
-            label="Más opciones"
-            active={menuOpen}
-            onClick={() => setMenuOpen((open) => !open)}
+        {menuOpen && (
+          <div
+            ref={menuRef}
+            role="menu"
+            className="no-drag tiffy-enter absolute right-0 top-[calc(100%+6px)] z-50 max-h-[420px] w-[216px] overflow-y-auto rounded-xl border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] p-1.5 shadow-xl shadow-black/40"
           >
-            <MoreHorizontal size={15} />
-          </IconButton>
+            <MenuRow
+              icon={Ghost}
+              label="Modo fantasma"
+              hint={keyLabel(shortcuts?.toggleGhost)}
+              active={desktop?.ghostMode}
+              disabled={!bridgeReady}
+              onClick={() => choose(desktop?.toggleGhostMode)}
+            />
+            <MenuRow
+              icon={EyeOff}
+              label={`Opacidad ${percent}%`}
+              hint={keyLabel(shortcuts?.cycleOpacity)}
+              disabled={!bridgeReady}
+              onClick={() => choose(desktop?.cycleOpacity)}
+            />
+            <MenuRow
+              icon={EyeOff}
+              label="Ocultar ventana"
+              hint={keyLabel(shortcuts?.toggleWindow)}
+              disabled={!bridgeReady}
+              onClick={() => choose(desktop?.hideWindow)}
+            />
 
-          {menuOpen ? (
-            <div
-              role="menu"
-              className="no-drag absolute right-0 top-[calc(100%+7px)] z-50 w-64 rounded-xl border border-white/10 bg-ink-900/95 p-1.5 shadow-2xl shadow-black/60 backdrop-blur-2xl"
-            >
-              <MenuItem
-                icon={Ghost}
-                label="Modo fantasma"
-                hint="Ctrl+Shift+J"
-                active={desktop?.ghostMode}
-                disabled={!bridgeReady}
-                onClick={() => choose(desktop?.toggleGhostMode)}
-              />
-              <MenuItem
-                icon={EyeOff}
-                label={`Opacidad · ${percent}%`}
-                hint="Ctrl+Shift+O"
-                disabled={!bridgeReady}
-                onClick={() => choose(desktop?.cycleOpacity)}
-              />
-              <MenuItem
-                icon={MoreHorizontal}
-                label="Ocultar ventana"
-                hint="Ctrl+Shift+H"
-                disabled={!bridgeReady}
-                onClick={() => choose(desktop?.hideWindow)}
-              />
+            <MenuDivider />
 
-              <div className="my-1 h-px bg-white/[0.06]" />
-
-              <MenuItem icon={LogOut} label="Cambiar de sala" onClick={() => choose(onLeave)} />
-              <MenuItem
-                icon={Power}
-                label="Salir de Tiffy"
-                danger
-                disabled={!bridgeReady}
-                onClick={() => choose(desktop?.quit)}
-              />
-
-              {desktop?.contentProtected ? (
-                <div className="mt-1 flex items-center gap-1.5 rounded-lg border border-white/[0.05] bg-white/[0.025] px-2 py-1.5 text-[8.5px] text-slate-500">
-                  <ShieldCheck size={10} className="shrink-0 text-mint-400/80" />
-                  Excluida de capturas y grabaciones
-                </div>
-              ) : null}
+            <div className="px-2 pb-1 pt-0.5">
+              <p className="mb-2 text-[10px] text-[var(--tiffy-textMuted)]">Tema</p>
+              <div className="flex flex-wrap gap-1.5">
+                {Object.entries(themes).map(([key, palette]) => {
+                  const isActive = theme === key;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      role="menuitemradio"
+                      aria-checked={isActive}
+                      title={palette.name}
+                      aria-label={palette.name}
+                      onClick={() => setTheme(key)}
+                      className={cn(
+                        'no-drag grid size-5 place-items-center rounded-full border transition-colors duration-150',
+                        'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40',
+                        isActive
+                          ? 'border-[var(--tiffy-text)]'
+                          : 'border-transparent hover:border-[var(--tiffy-textMuted)]',
+                      )}
+                      style={{ backgroundColor: palette.accent }}
+                    >
+                      {isActive ? <Check size={10} strokeWidth={3} className="text-[var(--tiffy-accentText)]" /> : null}
+                    </button>
+                  );
+                })}
+              </div>
             </div>
-          ) : null}
-        </div>
+
+            <MenuDivider />
+
+            <MenuRow
+              icon={Trash2}
+              label="Limpiar sala"
+              disabled={!hasMessages || clearing}
+              onClick={() => choose(onClear)}
+            />
+            <MenuRow icon={LogOut} label="Cambiar de sala" onClick={() => choose(onLeave)} />
+
+            <MenuDivider />
+
+            <MenuRow icon={Bug} label="Consola" onClick={() => choose(onOpenDebug)} />
+            <MenuRow icon={Settings} label="Ajustes" onClick={() => choose(onOpenSettings)} />
+            <MenuRow
+              icon={Power}
+              label="Salir de Tiffy"
+              danger
+              disabled={!bridgeReady}
+              onClick={() => choose(desktop?.quit)}
+            />
+
+            <div className="mt-1 flex items-center gap-1.5 rounded-lg px-2 py-1.5 text-[10px] text-[var(--tiffy-textMuted)]">
+              <ShieldCheck size={12} strokeWidth={1.5} className="shrink-0" />
+              <span>Excluida de capturas</span>
+            </div>
+          </div>
+        )}
       </div>
     </header>
   );

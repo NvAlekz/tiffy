@@ -7,3 +7,6 @@ release/
 !.env.example
 .DS_Store
 Thumbs.db
+
+# local MCP config (may contain tokens)
+.agents/mcp.json

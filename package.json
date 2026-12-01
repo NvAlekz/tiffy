@@ -1,12 +1,13 @@
 {
   "name": "tiffy",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
-  "description": "Notas rápidas e imágenes en tiempo real para dos, en una ventana invisible al compartir pantalla.",
+  "description": "Stealth floating desktop app for Windows: notes, real-time image sharing, screen-aware AI chat, and OTA auto-updates.",
   "author": {
     "name": "Tiffy"
   },
   "main": "electron/main.js",
+  "type": "commonjs",
   "engines": {
     "node": ">=22.12.0"
   },
@@ -15,11 +16,12 @@
     "dev": "concurrently -k -s first -n VITE,ELECTRON -c cyan,magenta \"vite\" \"wait-on tcp:127.0.0.1:5173 && cross-env VITE_DEV_SERVER_URL=http://127.0.0.1:5173 electron .\"",
     "build": "vite build",
     "start": "npm run build && electron .",
-    "dist:win": "npm run build && electron-builder --win",
+    "dist": "vite build && electron-builder --win --x64",
     "preview": "vite preview"
   },
   "dependencies": {
     "firebase": "^13.4.0",
+    "katex": "^0.19.1",
     "lucide-react": "^1.80.0",
     "react": "^19.3.1",
     "react-dom": "^19.3.1"
@@ -47,6 +49,7 @@
       "electron/**/*",
       "package.json"
     ],
+    "artifactName": "Tiffy-Setup-${version}.${ext}",
     "win": {
       "target": [
         {
@@ -55,8 +58,7 @@
             "x64"
           ]
         }
-      ],
-      "artifactName": "Tiffy-${version}-setup.${ext}"
+      ]
     },
     "nsis": {
       "oneClick": false,

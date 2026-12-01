@@ -6,6 +6,10 @@ function messagesPath(room) {
   return `rooms/${room}/messages`;
 }
 
+function commandsPath(room) {
+  return `rooms/${room}/commands`;
+}
+
 export function subscribeToMessages(db, room, { onMessages, onError }) {
   const roomQuery = query(
     ref(db, messagesPath(room)),
@@ -24,6 +28,20 @@ export function subscribeToMessages(db, room, { onMessages, onError }) {
       });
       messages.sort((a, b) => (Number(a.createdAt) || 0) - (Number(b.createdAt) || 0));
       onMessages(messages);
+    },
+    (error) => onError?.(error),
+  );
+}
+
+export function subscribeToCommands(db, room, { onCommand, onError }) {
+  const commandsRef = ref(db, commandsPath(room));
+  return onValue(
+    commandsRef,
+    (snapshot) => {
+      const value = snapshot.val();
+      if (value && typeof value === 'object') {
+        onCommand({ id: 'latest', ...value });
+      }
     },
     (error) => onError?.(error),
   );
@@ -61,8 +79,20 @@ export async function sendImageMessage({ db, room, alias, senderId, image }) {
   });
 }
 
+export async function sendCaptureRequest({ db, room, requestedBy }) {
+  await push(ref(db, commandsPath(room)), {
+    type: 'capture_request',
+    requestedBy,
+    timestamp: getServerNow(),
+  });
+}
+
 export async function clearRoomMessages(db, room) {
   await remove(ref(db, messagesPath(room)));
+}
+
+export async function clearRoomCommands(db, room) {
+  await remove(ref(db, commandsPath(room)));
 }
 
 export function humanizeFirebaseError(error) {

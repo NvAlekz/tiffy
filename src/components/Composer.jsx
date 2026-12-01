@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { ImagePlus, Loader2, Send } from 'lucide-react';
 import { MAX_MESSAGE_LENGTH } from '../lib/constants';
 import { cn } from '../lib/utils';
+import { extractCleanMathPaste } from '../lib/cleanPaste';
 
 export default function Composer({ onSendText, onSendImage, uploading }) {
   const [text, setText] = useState('');
@@ -13,7 +14,7 @@ export default function Composer({ onSendText, onSendImage, uploading }) {
     const textarea = textareaRef.current;
     if (!textarea) return;
     textarea.style.height = '0px';
-    textarea.style.height = `${Math.min(textarea.scrollHeight, 116)}px`;
+    textarea.style.height = `${Math.min(textarea.scrollHeight, 112)}px`;
   }, [text]);
 
   async function submit() {
@@ -33,6 +34,14 @@ export default function Composer({ onSendText, onSendImage, uploading }) {
     }
   }
 
+  function handlePaste(event) {
+    const clean = extractCleanMathPaste(event);
+    if (clean !== null) {
+      const textarea = event.target;
+      setText(textarea.value);
+    }
+  }
+
   function handleKeyDown(event) {
     if (event.key === 'Enter' && !event.shiftKey && !event.nativeEvent.isComposing) {
       event.preventDefault();
@@ -49,22 +58,26 @@ export default function Composer({ onSendText, onSendImage, uploading }) {
   const busy = sending || uploading;
 
   return (
-    <div className="shrink-0 border-t border-white/[0.06] bg-ink-900/50 px-2.5 pb-2 pt-2">
+    <div className="shrink-0 border-t border-[var(--tiffy-line)] bg-[var(--tiffy-bg)] px-3 pb-2.5 pt-2">
       <div
         className={cn(
-          'flex items-end gap-1 rounded-2xl border border-white/[0.07] bg-ink-850/80 p-1.5 transition',
-          'focus-within:border-mint-400/25 focus-within:bg-ink-850',
+          'flex items-end gap-1 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] px-1 py-1',
+          'transition-colors duration-150 focus-within:border-[var(--tiffy-accent)]/45',
         )}
       >
         <button
           type="button"
           onClick={() => fileInputRef.current?.click()}
           disabled={busy}
-          title="Enviar imagen · también puedes pegarla"
+          title="Adjuntar imagen"
           aria-label="Adjuntar imagen"
-          className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-slate-500 transition hover:bg-white/[0.07] hover:text-mint-300 disabled:pointer-events-none disabled:opacity-40"
+          className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-lg text-[var(--tiffy-textMuted)] transition-colors duration-150 hover:bg-[var(--tiffy-surface)] hover:text-[var(--tiffy-text)] focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40 disabled:pointer-events-none disabled:opacity-40"
         >
-          {uploading ? <Loader2 size={15} className="animate-spin text-mint-300" /> : <ImagePlus size={15} />}
+          {uploading ? (
+            <Loader2 size={15} strokeWidth={1.5} className="animate-spin text-[var(--tiffy-accent)]" />
+          ) : (
+            <ImagePlus size={15} strokeWidth={1.5} />
+          )}
         </button>
 
         <input
@@ -81,12 +94,13 @@ export default function Composer({ onSendText, onSendImage, uploading }) {
           value={text}
           onChange={(event) => setText(event.target.value)}
           onKeyDown={handleKeyDown}
+          onPaste={handlePaste}
           autoFocus
           maxLength={MAX_MESSAGE_LENGTH}
           disabled={sending}
-          placeholder="Escribe una nota…"
+          placeholder="Escribe una nota"
           aria-label="Escribe un mensaje"
-          className="tiffy-scroll max-h-[116px] min-h-7 flex-1 resize-none bg-transparent px-1 py-1.5 text-[12px] leading-[1.4] text-slate-100 outline-none placeholder:text-slate-600 disabled:opacity-50"
+          className="tiffy-scroll max-h-28 min-h-7 flex-1 resize-none bg-transparent px-1.5 py-1.5 text-[13px] leading-[1.5] text-[var(--tiffy-text)] outline-none placeholder:text-[var(--tiffy-textMuted)] disabled:opacity-50"
         />
 
         <button
@@ -95,16 +109,21 @@ export default function Composer({ onSendText, onSendImage, uploading }) {
           disabled={!text.trim() || busy}
           title="Enviar mensaje"
           aria-label="Enviar mensaje"
-          className="mb-0.5 grid size-7 shrink-0 place-items-center rounded-lg bg-gradient-to-br from-mint-300 to-mint-500 text-ink-950 shadow-md shadow-mint-500/15 transition hover:brightness-110 disabled:bg-none disabled:bg-white/[0.05] disabled:text-slate-600 disabled:shadow-none"
+          className={cn(
+            'mb-0.5 grid size-7 shrink-0 place-items-center rounded-lg transition-colors duration-150',
+            'bg-[var(--tiffy-accent)] text-[var(--tiffy-accentText)] hover:bg-[var(--tiffy-accentHover)]',
+            'focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-[var(--tiffy-accent)]/40',
+            'disabled:pointer-events-none disabled:bg-[var(--tiffy-surface)] disabled:text-[var(--tiffy-textMuted)]',
+          )}
         >
-          {sending ? <Loader2 size={14} className="animate-spin" /> : <Send size={13} />}
+          {sending ? <Loader2 size={14} strokeWidth={1.5} className="animate-spin" /> : <Send size={13} strokeWidth={1.8} />}
         </button>
       </div>
 
-      <div className="mt-1 flex items-center justify-between gap-2 px-1 text-[8px] text-slate-600">
-        <span>{uploading ? 'Preparando imagen…' : 'Enter envía · Shift+Enter salto'}</span>
+      <div className="mt-1.5 flex items-center justify-between gap-2 px-0.5 text-[10px] text-[var(--tiffy-textMuted)]">
+        <span>{uploading ? 'Preparando imagen' : 'Enter envía · Shift+Enter salto'}</span>
         {text.length >= 3600 ? (
-          <span className={cn('tabular-nums', text.length >= MAX_MESSAGE_LENGTH && 'text-amber-300')}>
+          <span className={cn('tabular-nums', text.length >= MAX_MESSAGE_LENGTH && 'text-amber-400')}>
             {text.length}/{MAX_MESSAGE_LENGTH}
           </span>
         ) : null}

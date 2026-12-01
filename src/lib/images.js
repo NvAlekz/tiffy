@@ -1,7 +1,43 @@
-import { MAX_IMAGE_DATA_URL_LENGTH, MAX_SOURCE_IMAGE_BYTES } from './constants';
+import { MAX_IMAGE_DATA_URL_LENGTH, MAX_SOURCE_IMAGE_BYTES, MAX_IMAGE_DIMENSION, IMAGE_COMPRESSION_QUALITY } from './constants';
 
 const ALLOWED_TYPES = new Set(['image/jpeg', 'image/png', 'image/webp', 'image/gif', 'image/avif']);
-const MAX_DIMENSION = 1280;
+
+function imageExtensionFromMime(mime) {
+  if (/image\/png/i.test(mime)) return 'png';
+  if (/image\/webp/i.test(mime)) return 'webp';
+  return 'jpg';
+}
+
+function triggerImageDownload(href, fileName) {
+  const anchor = document.createElement('a');
+  anchor.href = href;
+  anchor.download = fileName;
+  anchor.style.display = 'none';
+  document.body.appendChild(anchor);
+  anchor.click();
+  anchor.remove();
+}
+
+export async function downloadImage(src, prefix = 'tiffy') {
+  if (!src) throw new Error('No hay imagen para descargar.');
+
+  if (src.startsWith('data:')) {
+    const mimeEnd = src.indexOf(';') >= 0 ? src.indexOf(';') : src.indexOf(',');
+    const mime = src.slice(5, mimeEnd);
+    triggerImageDownload(src, `${prefix}-${Date.now()}.${imageExtensionFromMime(mime)}`);
+    return;
+  }
+
+  const response = await fetch(src);
+  if (!response.ok) throw new Error(`No se pudo descargar la imagen (HTTP ${response.status}).`);
+  const blob = await response.blob();
+  const objectUrl = URL.createObjectURL(blob);
+  try {
+    triggerImageDownload(objectUrl, `${prefix}-${Date.now()}.${imageExtensionFromMime(blob.type)}`);
+  } finally {
+    setTimeout(() => URL.revokeObjectURL(objectUrl), 0);
+  }
+}
 
 function readAsDataUrl(file) {
   return new Promise((resolve, reject) => {
@@ -22,8 +58,8 @@ function loadImage(src) {
 }
 
 function compressImage(source, sourceWidth, sourceHeight) {
-  let scale = Math.min(1, MAX_DIMENSION / Math.max(sourceWidth, sourceHeight));
-  let quality = 0.8;
+  let scale = Math.min(1, MAX_IMAGE_DIMENSION / Math.max(sourceWidth, sourceHeight));
+  let quality = IMAGE_COMPRESSION_QUALITY;
 
   for (let attempt = 0; attempt < 10; attempt += 1) {
     const width = Math.max(1, Math.round(sourceWidth * scale));

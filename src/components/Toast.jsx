@@ -1,50 +1,38 @@
-import { AlertTriangle, CheckCircle2, Info, X } from 'lucide-react';
+import { AlertCircle, CheckCircle, Info, X } from 'lucide-react';
 import { cn } from '../lib/utils';
 
-const TONES = {
-  error: {
-    icon: AlertTriangle,
-    className: 'border-rose-400/25 bg-rose-950/95 text-rose-100',
-    iconClassName: 'text-rose-300',
-  },
-  success: {
-    icon: CheckCircle2,
-    className: 'border-mint-400/25 bg-ink-900/95 text-mint-200',
-    iconClassName: 'text-mint-300',
-  },
-  info: {
-    icon: Info,
-    className: 'border-white/10 bg-ink-900/95 text-slate-200',
-    iconClassName: 'text-slate-400',
-  },
+const TONE = {
+  error: { icon: AlertCircle, color: 'text-rose-400', bar: 'bg-rose-400' },
+  success: { icon: CheckCircle, color: 'text-[var(--tiffy-accent)]', bar: 'bg-[var(--tiffy-accent)]' },
+  info: { icon: Info, color: 'text-[var(--tiffy-textSoft)]', bar: 'bg-[var(--tiffy-textMuted)]' },
 };
 
 export default function Toast({ toast, onClose }) {
   if (!toast) return null;
 
-  const tone = TONES[toast.tone] ?? TONES.info;
+  const tone = TONE[toast.tone] || TONE.info;
   const Icon = tone.icon;
 
   return (
-    <div className="absolute inset-x-3 bottom-[82px] z-40 flex justify-center">
-      <div
-        role="status"
-        className={cn(
-          'animate-toast flex w-full items-start gap-2 rounded-xl border px-2.5 py-2 text-[11px] leading-snug shadow-xl shadow-black/30 backdrop-blur-xl',
-          tone.className,
-        )}
+    <div
+      role="status"
+      className="tiffy-enter fixed bottom-[84px] left-3 right-3 z-[80] flex items-start gap-2 rounded-[10px] border border-[var(--tiffy-line)] bg-[var(--tiffy-bgSecondary)] p-2.5 shadow-lg shadow-black/30"
+      onClick={onClose}
+    >
+      <span className={cn('mt-0.5 h-4 w-0.5 shrink-0 rounded-full', tone.bar)} />
+      <Icon size={14} strokeWidth={1.5} className={cn('mt-0.5 shrink-0', tone.color)} />
+      <p className="min-w-0 flex-1 text-[11.5px] leading-relaxed text-[var(--tiffy-text)]">{toast.message}</p>
+      <button
+        type="button"
+        onClick={(event) => {
+          event.stopPropagation();
+          onClose();
+        }}
+        aria-label="Cerrar aviso"
+        className="grid size-5 shrink-0 place-items-center rounded text-[var(--tiffy-textMuted)] transition-colors duration-150 hover:text-[var(--tiffy-text)]"
       >
-        <Icon size={13} className={cn('mt-0.5 shrink-0', tone.iconClassName)} />
-        <p className="min-w-0 flex-1 break-words">{toast.message}</p>
-        <button
-          type="button"
-          onClick={onClose}
-          className="-m-0.5 rounded-md p-0.5 opacity-60 transition hover:bg-white/10 hover:opacity-100"
-          aria-label="Cerrar aviso"
-        >
-          <X size={12} />
-        </button>
-      </div>
+        <X size={12} strokeWidth={1.5} />
+      </button>
     </div>
   );
 }
